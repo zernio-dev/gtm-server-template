@@ -18,7 +18,7 @@ Each event goes to [`POST /v1/events`](https://docs.zernio.com/conversions/send-
 | Zernio field | From the GA4 event |
 |---|---|
 | `eventName` | `event_name` under its standard name (`purchase` is `Purchase`, `generate_lead` is `Lead`, `add_to_cart` is `AddToCart`...). Others are skipped unless **Also send GA4 events with no standard name** is on |
-| `eventId` | `transaction_id` for a purchase or refund, so the order dedupes with the Zernio tag and store connections; otherwise `event_id`, else a generated id |
+| `eventId` | `transaction_id` for a purchase, so the order dedupes with the Zernio tag and store connections; otherwise `event_id`, else a generated id |
 | `value`, `currency`, `items` | `value`, `currency`, `items` |
 | `sourceUrl` | `page_location` |
 | `user` | `user_data` (email, phone, name, address), `user_id`, `ip_override`, `user_agent`, `client_id`, the Zernio tag's `_zid` cookie |
@@ -33,7 +33,9 @@ With **Skip events whose ad_storage or ad_user_data consent is denied** on (the 
 
 ## Do not count events twice
 
-If the Zernio tag, a network's own server tag or a store connection already sends an event, do not also send it here, unless both copies share the same event id.
+If the Zernio tag, a network's own server tag or a store connection already sends an event, do not also send it here, unless both copies share the same event id. Purchases share the order id. For other events, set a GA4 `event_id` parameter in your web tags with the id your pixels send: without one, each event here gets a new id and the platforms count it twice.
+
+A value, currency or item price the API would refuse (not a number, not a three-letter code) is left out of the event rather than failing it.
 
 ## Development
 

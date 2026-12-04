@@ -28,7 +28,8 @@ async function run({ eventData, cookies = {}, data = {}, status = 202, fail = fa
     Math,
     Object: { keys: Object.keys },
     parseUrl: (url) => {
-      const parsed = new URL(url);
+      let parsed;
+      try { parsed = new URL(url); } catch { return undefined; }
       const searchParams = {};
       for (const [k, v] of parsed.searchParams) searchParams[k] = k in searchParams ? [].concat(searchParams[k], v) : v;
       return { searchParams };
@@ -170,4 +171,24 @@ test('a refusal or a network failure fails the tag', async () => {
 test('debug logging only when asked', async () => {
   assert.equal((await run({ eventData: { event_name: 'purchase' } })).logs.length, 0);
   assert.ok((await run({ eventData: { event_name: 'purchase' }, data: { debug: true } })).logs.length > 0);
+});
+
+test('a refund keeps its own id so it never replaces the stored purchase', async () => {
+  const { requests } = await run({ eventData: { event_name: 'refund', transaction_id: 'T-1', event_id: 'r_1' } });
+  assert.equal(requests[0].body.events[0].eventName, 'Refund');
+  assert.equal(requests[0].body.events[0].eventId, 'r_1');
+});
+
+test('values the API would refuse are left out instead of failing the event', async () => {
+  const { requests } = await run({ eventData: { event_name: 'purchase', value: '80,50', currency: 'euro', items: [{ item_id: 'a', price: 'x', quantity: '2' }], page_location: 'not a url' } });
+  const [event] = requests[0].body.events;
+  assert.equal('value' in event, false);
+  assert.equal('currency' in event, false);
+  assert.deepEqual(event.items, [{ id: 'a', quantity: 2 }]);
+  assert.equal(event.sourceUrl, 'not a url');
+});
+
+test('Elevar-style dl_ names and Meta-style names map to standard names', async () => {
+  assert.equal((await run({ eventData: { event_name: 'dl_purchase' } })).requests[0].body.events[0].eventName, 'Purchase');
+  assert.equal((await run({ eventData: { event_name: 'Lead' } })).requests[0].body.events[0].eventName, 'Lead');
 });

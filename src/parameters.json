@@ -34,7 +34,7 @@
         "name": "eventName",
         "displayName": "Event name (optional)",
         "simpleValueType": true,
-        "help": "Leave empty to use the GA4 event's own name: purchase becomes Purchase, generate_lead becomes Lead, add_to_cart becomes AddToCart, and so on. Fill it in to send every event this tag fires on under one name."
+        "help": "Leave empty to use the GA4 event's own name: purchase becomes Purchase, generate_lead becomes Lead, add_to_cart becomes AddToCart, and so on. Fill it in to send every event this tag fires on under one name. For events other than purchases, set a GA4 event_id parameter in your web tags (the id your pixels also send) so the server and browser copies dedupe; without one, each event gets a new id."
       },
       {
         "type": "CHECKBOX",
@@ -65,7 +65,7 @@
         "name": "country",
         "displayName": "Visitor country (optional)",
         "simpleValueType": true,
-        "help": "A variable holding the visitor's two-letter country code, such as a request header your hosting adds. With it, Zernio applies EEA, UK and Swiss consent rules to the event. Without it, the address country in user_data is used."
+        "help": "A variable holding the visitor's two-letter country code, such as a geo request header your hosting adds. Zernio applies EEA, UK and Swiss consent rules by it. Without it, the address country in user_data is used (the buyer's address, not where the visitor is), and with neither Zernio applies no country rule: keep the consent check above on."
       }
     ]
   },

@@ -17,26 +17,51 @@ const ENDPOINT = 'https://zernio.com/api/v1/events';
 // GA4 event names and the standard names Zernio stores and forwards them under (the Zernio tag's own list).
 const STANDARD_NAMES = {
   purchase: 'Purchase',
+  dl_purchase: 'Purchase',
   generate_lead: 'Lead',
+  lead: 'Lead',
+  dl_lead: 'Lead',
   sign_up: 'CompleteRegistration',
+  dl_sign_up: 'CompleteRegistration',
+  complete_registration: 'CompleteRegistration',
+  completeregistration: 'CompleteRegistration',
   subscribe: 'Subscribe',
+  dl_subscribe: 'Subscribe',
   start_trial: 'StartTrial',
+  starttrial: 'StartTrial',
   submit_application: 'SubmitApplication',
+  submitapplication: 'SubmitApplication',
   schedule: 'Schedule',
   contact: 'Contact',
   view_item: 'ViewContent',
+  dl_view_item: 'ViewContent',
+  viewcontent: 'ViewContent',
   add_to_cart: 'AddToCart',
+  dl_add_to_cart: 'AddToCart',
+  addtocart: 'AddToCart',
   add_to_wishlist: 'AddToWishlist',
+  addtowishlist: 'AddToWishlist',
   begin_checkout: 'InitiateCheckout',
+  dl_begin_checkout: 'InitiateCheckout',
+  initiatecheckout: 'InitiateCheckout',
   add_payment_info: 'AddPaymentInfo',
+  dl_add_payment_info: 'AddPaymentInfo',
+  addpaymentinfo: 'AddPaymentInfo',
   add_shipping_info: 'AddShippingInfo',
+  dl_add_shipping_info: 'AddShippingInfo',
   search: 'Search',
   view_search_results: 'Search',
+  dl_search_results: 'Search',
   view_item_list: 'ViewItemList',
+  dl_view_item_list: 'ViewItemList',
   select_item: 'SelectItem',
+  dl_select_item: 'SelectItem',
   remove_from_cart: 'RemoveFromCart',
+  dl_remove_from_cart: 'RemoveFromCart',
   view_cart: 'ViewCart',
+  dl_view_cart: 'ViewCart',
   login: 'Login',
+  dl_login: 'Login',
   refund: 'Refund',
 };
 
@@ -71,6 +96,25 @@ function present(value) {
 
 function text(value) {
   return present(value) ? makeString(value).trim() : undefined;
+}
+
+// A finite number, or undefined: Zernio refuses the whole event over a value that is not one.
+function number(value) {
+  if (!present(value)) return undefined;
+  const n = makeNumber(value);
+  return getType(n) === 'number' && n === n && n !== 1 / 0 && n !== -1 / 0 ? n : undefined;
+}
+
+// A three-letter ISO currency code in upper case, or undefined.
+function currencyCode(value) {
+  const code = text(value);
+  if (!code || code.length !== 3) return undefined;
+  const upper = code.toUpperCase();
+  for (let i = 0; i < 3; i++) {
+    const c = upper.substring(i, i + 1);
+    if (c < 'A' || c > 'Z') return undefined;
+  }
+  return upper;
 }
 
 function firstCookie(name) {
@@ -135,8 +179,8 @@ function itemsOf(eventData) {
     setIf(out, 'id', text(item.item_id));
     setIf(out, 'name', text(item.item_name));
     setIf(out, 'category', text(item.item_category));
-    if (present(item.price)) out.price = makeNumber(item.price);
-    if (present(item.quantity)) out.quantity = makeNumber(item.quantity);
+    setIf(out, 'price', number(item.price));
+    setIf(out, 'quantity', number(item.quantity));
     if (out.id || out.name) items.push(out);
   });
   return items.length ? items : undefined;
@@ -184,8 +228,9 @@ function userOf(eventData, clickIds, orderId) {
 
 function eventIdOf(eventData, eventName) {
   const orderId = text(eventData.transaction_id);
-  // An order's id is the event id the Zernio tag and store connections use, so every copy of the order dedupes.
-  if (orderId && (eventName === 'Purchase' || eventName === 'Refund')) return orderId;
+  // An order's id is the event id the Zernio tag and store connections give its Purchase, so every copy dedupes.
+  // Only the Purchase: Zernio replaces a stored event that comes again under the same id.
+  if (orderId && eventName === 'Purchase') return orderId;
   const own = text(eventData.event_id) || text(eventData['x-fb-event_id']);
   if (own) return own;
   const client = text(eventData.client_id) || 'anonymous';
@@ -202,8 +247,8 @@ function buildEvent(eventData, eventName, consent) {
     actionSource: 'web',
     user: userOf(eventData, clickIdsOf(pageLocation), orderId),
   };
-  if (present(eventData.value)) event.value = makeNumber(eventData.value);
-  setIf(event, 'currency', text(eventData.currency) ? text(eventData.currency).toUpperCase() : undefined);
+  setIf(event, 'value', number(eventData.value));
+  setIf(event, 'currency', currencyCode(eventData.currency));
   setIf(event, 'sourceUrl', pageLocation);
   setIf(event, 'items', itemsOf(eventData));
   if (Object.keys(consent).length) event.consent = consent;
