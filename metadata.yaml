@@ -1,3 +1,6 @@
 homepage: "https://zernio.com"
 documentation: "https://github.com/zernio-dev/gtm-server-template#readme"
-versions: []
+versions:
+  # Latest version
+  - sha: 40dc6df3cd483b334ee4f3b88f326892b0748f45
+    changeNotes: Initial release.
