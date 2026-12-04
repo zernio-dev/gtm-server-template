@@ -1,0 +1,46 @@
+scenarios:
+- name: Sends a GA4 purchase as Purchase under its order id
+  code: |-
+    mock('getAllEventData', {
+      event_name: 'purchase', transaction_id: 'T-1042', value: 80, currency: 'eur', client_id: '123.456',
+      page_location: 'https://shop.example.com/thanks?gclid=Cj0K', ip_override: '203.0.113.7', user_agent: 'UA',
+      user_data: { email_address: 'ana@example.com' }, items: [{ item_id: 'sku_1', item_name: 'Mug', price: 40, quantity: 2 }],
+      'x-ga-gcd': '13t3t3t3t5l1'
+    });
+    runCode(mockData);
+    assertApi('sendHttpRequest').wasCalled();
+    assertThat(sentBody.events[0].eventName).isEqualTo('Purchase');
+    assertThat(sentBody.events[0].eventId).isEqualTo('T-1042');
+    assertThat(sentBody.events[0].currency).isEqualTo('EUR');
+    assertThat(sentBody.events[0].user.clickIds.gclid).isEqualTo('Cj0K');
+    assertThat(sentBody.events[0].user.orderId).isEqualTo('T-1042');
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Skips page views unless other events are on
+  code: |-
+    mock('getAllEventData', { event_name: 'page_view' });
+    runCode(mockData);
+    assertApi('sendHttpRequest').wasNotCalled();
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Skips an event whose ad consent is denied
+  code: |-
+    mock('getAllEventData', { event_name: 'generate_lead', 'x-ga-gcd': '13q3t3q3q5l1' });
+    runCode(mockData);
+    assertApi('sendHttpRequest').wasNotCalled();
+    assertApi('gtmOnSuccess').wasCalled();
+- name: Fails the tag when Zernio refuses the request
+  code: |-
+    status = 401;
+    mock('getAllEventData', { event_name: 'sign_up' });
+    runCode(mockData);
+    assertApi('gtmOnFailure').wasCalled();
+setup: |-
+  const JSON = require('JSON');
+  const Promise = require('Promise');
+  const mockData = { apiKey: 'sk_test', profileId: '66a1f0c2a4b9d3e8f1a2b3c4', respectConsent: true, otherEvents: false };
+  let sentBody;
+  let status = 202;
+  mock('getCookieValues', function () { return []; });
+  mock('sendHttpRequest', function (url, options, body) {
+    sentBody = JSON.parse(body);
+    return Promise.create(function (resolve) { resolve({ statusCode: status, body: '{}' }); });
+  });

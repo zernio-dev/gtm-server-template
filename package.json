@@ -1,0 +1,10 @@
+{
+  "name": "zernio-gtm-server-template",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check",
+    "test": "node --test test/tag.test.mjs"
+  }
+}
