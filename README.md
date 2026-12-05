@@ -25,7 +25,9 @@ Each event goes to [`POST /v1/events`](https://docs.zernio.com/conversions/send-
 | `user.clickIds` | `gclid`, `gbraid`, `wbraid`, `fbclid`, `ttclid`, `msclkid`, `li_fat_id` and the other click ids in `page_location`, plus the `_fbc`, `_fbp`, `_ttp`, `_scid` cookies |
 | `consent` | Consent Mode from the request (`gcd`, or `gcs`) |
 
-Zernio hashes identifiers before any platform sees them. Send them in plain text: the `sha256_` fields of `user_data` are not read.
+Zernio hashes identifiers before any platform sees them, so plain text matches best. When `user_data` has only `sha256_email_address` or `sha256_phone_number`, or a plain field holds a SHA-256 digest, the tag sends it as `emailSha256` or `phoneSha256`, and Zernio passes it on without hashing it again. Hashed names and addresses are not read.
+
+Each request carries `source: "sgtm"` and the user agent `Zernio-sGTM-Template/1.0`, so Zernio can count the events sent through this template. They are stored with source `api`, like any `POST /v1/events` call.
 
 ## Consent
 

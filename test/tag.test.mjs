@@ -89,6 +89,8 @@ test('a GA4 purchase becomes a Purchase with the order id, identifiers, click id
   assert.equal(options.headers.Authorization, 'Bearer sk_live_test');
   assert.equal(body.profileId, PROFILE);
   assert.equal(body.mode, 'async');
+  assert.equal(body.source, 'sgtm');
+  assert.equal(options.headers['User-Agent'], 'Zernio-sGTM-Template/1.0');
   const [event] = body.events;
   assert.deepEqual(event, {
     eventName: 'Purchase',
@@ -191,4 +193,15 @@ test('values the API would refuse are left out instead of failing the event', as
 test('Elevar-style dl_ names and Meta-style names map to standard names', async () => {
   assert.equal((await run({ eventData: { event_name: 'dl_purchase' } })).requests[0].body.events[0].eventName, 'Purchase');
   assert.equal((await run({ eventData: { event_name: 'Lead' } })).requests[0].body.events[0].eventName, 'Lead');
+});
+
+test('hashed email and phone go as emailSha256 and phoneSha256, lower-cased, and a plain value wins', async () => {
+  const digest = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
+  const phoneDigest = '32f67ab4e4312618b09cd23ed8ce41b13e095fe52b73b2e8da8ef49830e50dba';
+  let { requests } = await run({ eventData: { event_name: 'generate_lead', event_id: 'e1', user_data: { sha256_email_address: digest.toUpperCase(), sha256_phone_number: phoneDigest } } });
+  assert.deepEqual(requests[0].body.events[0].user, { emailSha256: digest, phoneSha256: phoneDigest });
+  ({ requests } = await run({ eventData: { event_name: 'generate_lead', event_id: 'e2', user_data: { email_address: digest, phone_number: '+34600000000', sha256_phone_number: phoneDigest } } }));
+  assert.deepEqual(requests[0].body.events[0].user, { emailSha256: digest, phone: '+34600000000' });
+  ({ requests } = await run({ eventData: { event_name: 'generate_lead', event_id: 'e3', user_data: { email_address: 'ana@example.com', sha256_email_address: digest, sha256_phone_number: 'not-a-digest' } } }));
+  assert.deepEqual(requests[0].body.events[0].user, { email: 'ana@example.com' });
 });
