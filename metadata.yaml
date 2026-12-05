@@ -2,5 +2,8 @@ homepage: "https://zernio.com"
 documentation: "https://github.com/zernio-dev/gtm-server-template#readme"
 versions:
   # Latest version
+  - sha: 20bac7d777c3603b6935ce51a6fcb39f31e90c86
+    changeNotes: Sends GA4's sha256_ email and phone as digests, and tags requests with source sgtm.
+  # Older versions
   - sha: 40dc6df3cd483b334ee4f3b88f326892b0748f45
     changeNotes: Initial release.
