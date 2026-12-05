@@ -15,6 +15,13 @@ scenarios:
     assertThat(sentBody.events[0].user.clickIds.gclid).isEqualTo('Cj0K');
     assertThat(sentBody.events[0].user.orderId).isEqualTo('T-1042');
     assertApi('gtmOnSuccess').wasCalled();
+- name: Sends a hashed email as emailSha256 with source sgtm
+  code: |-
+    mock('getAllEventData', { event_name: 'generate_lead', event_id: 'e1', user_data: { sha256_email_address: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08' } });
+    runCode(mockData);
+    assertThat(sentBody.source).isEqualTo('sgtm');
+    assertThat(sentBody.events[0].user.emailSha256).isEqualTo('9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08');
+    assertThat(sentBody.events[0].user.email).isUndefined();
 - name: Skips page views unless other events are on
   code: |-
     mock('getAllEventData', { event_name: 'page_view' });

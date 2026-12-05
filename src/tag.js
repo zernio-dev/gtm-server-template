@@ -13,6 +13,9 @@ const parseUrl = require('parseUrl');
 const sendHttpRequest = require('sendHttpRequest');
 
 const ENDPOINT = 'https://zernio.com/api/v1/events';
+// Zernio counts events sent through this template by the request's source and user agent.
+const SOURCE = 'sgtm';
+const USER_AGENT = 'Zernio-sGTM-Template/1.0';
 
 // GA4 event names and the standard names Zernio stores and forwards them under (the Zernio tag's own list).
 const STANDARD_NAMES = {
@@ -122,6 +125,28 @@ function firstCookie(name) {
   return values && values.length ? values[0] : undefined;
 }
 
+// A SHA-256 hex digest, lower-cased, or undefined. Zernio passes a digest on without hashing it again.
+function sha256Hex(value) {
+  const s = text(value);
+  if (!s || s.length !== 64) return undefined;
+  const lower = s.toLowerCase();
+  for (let i = 0; i < 64; i++) {
+    if ('0123456789abcdef'.indexOf(lower.substring(i, i + 1)) < 0) return undefined;
+  }
+  return lower;
+}
+
+// A plain email or phone goes as it is, for Zernio to hash per platform; with only a digest, GA4's sha256_ field
+// or a plain field that holds one, the digest goes in emailSha256 or phoneSha256.
+function setIdentifier(user, field, plainValue, hashedValue) {
+  const plain = text(plainValue);
+  if (plain && !sha256Hex(plain)) {
+    user[field] = plain;
+    return;
+  }
+  setIf(user, field + 'Sha256', sha256Hex(plain) || sha256Hex(hashedValue));
+}
+
 function setIf(target, key, value) {
   if (present(value)) target[key] = value;
 }
@@ -208,8 +233,8 @@ function userOf(eventData, clickIds, orderId) {
   const userData = getType(eventData.user_data) === 'object' ? eventData.user_data : {};
   const address = getType(userData.address) === 'object' ? userData.address : {};
   const user = {};
-  setIf(user, 'email', text(userData.email_address) || text(userData.email));
-  setIf(user, 'phone', text(userData.phone_number));
+  setIdentifier(user, 'email', text(userData.email_address) || text(userData.email), userData.sha256_email_address);
+  setIdentifier(user, 'phone', text(userData.phone_number), userData.sha256_phone_number);
   setIf(user, 'firstName', text(address.first_name));
   setIf(user, 'lastName', text(address.last_name));
   setIf(user, 'city', text(address.city));
@@ -267,13 +292,13 @@ if (!eventName) {
     log('Skipped: the visitor denied ad consent', consent);
     data.gtmOnSuccess();
   } else {
-    const body = { profileId: text(data.profileId), events: [buildEvent(eventData, eventName, consent)], mode: 'async' };
+    const body = { profileId: text(data.profileId), events: [buildEvent(eventData, eventName, consent)], mode: 'async', source: SOURCE };
     setIf(body, 'testCode', text(data.testCode));
     log('Sending', body);
     sendHttpRequest(ENDPOINT, {
       method: 'POST',
       timeout: 5000,
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + text(data.apiKey) },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + text(data.apiKey), 'User-Agent': USER_AGENT },
     }, JSON.stringify(body)).then(function (response) {
       log('Zernio answered ' + response.statusCode, response.body);
       if (response.statusCode >= 200 && response.statusCode < 300) data.gtmOnSuccess();
